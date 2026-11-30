@@ -62,6 +62,13 @@ jobs:
     # An example whose script checks its own outcome runs end to end against
     # the fraise service its compose file brings up. The agent calls a hosted
     # model, so the run takes each provider's key from the repository secrets.
+    # A pull request from Dependabot or from a fork gets none of them, so the
+    # run is skipped there; the build above still covers it, and pushes to main
+    # and the weekly schedule run the example live.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
