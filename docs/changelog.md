@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.5](https://github.com/FraiseHQ/fraise/compare/v0.4.4...v0.4.5) (2026-12-05)
+
+
+### Bug fixes
+
+* stamp a remember's anchors and edges with the fact's UTC now ([#718](https://github.com/FraiseHQ/fraise/issues/718)) ([35afa99](https://github.com/FraiseHQ/fraise/commit/35afa99ee4bfbee26d8eb4c6d3379453385152bd))
+
+
+### Maintenance
+
+* drop the graph read path's duplicated logic ([#719](https://github.com/FraiseHQ/fraise/issues/719)) ([a2c460f](https://github.com/FraiseHQ/fraise/commit/a2c460f706b3b884170199216b4c3f309cc8869f))
+
 ## [0.4.4](https://github.com/FraiseHQ/fraise/compare/v0.4.3...v0.4.4) (2026-11-26)
 
 
