@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/FraiseHQ/fraise/compare/python/v0.4.1...python/v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **python:** agent remember tools take said and occurred ([#733](https://github.com/FraiseHQ/fraise/issues/733)) ([0b2ffbe](https://github.com/FraiseHQ/fraise/commit/0b2ffbe00434e3c2a745676ee6236dea5bec03e9))
+
 ## [0.4.1](https://github.com/FraiseHQ/fraise/compare/python/v0.4.0...python/v0.4.1) (2026-11-26)
 
 
