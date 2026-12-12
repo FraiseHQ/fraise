@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/FraiseHQ/fraise/compare/mcp/v0.1.2...mcp/v0.2.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **python:** package metadata for fraise-sdk and fraise-mcp ([#712](https://github.com/FraiseHQ/fraise/issues/712))
+
+### Maintenance
+
+* **python:** package metadata for fraise-sdk and fraise-mcp ([#712](https://github.com/FraiseHQ/fraise/issues/712)) ([78ed65c](https://github.com/FraiseHQ/fraise/commit/78ed65c03181e6c251888d78a500c0f22236b876))
+
 ## [0.1.2](https://github.com/FraiseHQ/fraise/compare/mcp/v0.1.1...mcp/v0.1.2) (2026-11-26)
 
 
