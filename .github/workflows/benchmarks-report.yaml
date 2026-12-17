@@ -44,7 +44,7 @@ jobs:
           sha: ${{ github.event.workflow_run.head_sha }}
       - name: Comment on the pull request
         if: steps.pr.outputs.number != '' && github.event.workflow_run.head_repository.full_name != github.repository
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88
+        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c
         with:
           header: benchmarks
           number: ${{ steps.pr.outputs.number }}
