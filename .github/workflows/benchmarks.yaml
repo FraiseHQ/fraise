@@ -123,7 +123,7 @@ jobs:
       # token here, so benchmarks-report.yaml posts its report instead.
       - name: Comment on the pull request
         if: always() && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('bin/perf/report.md') != ''
-        uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe
         with:
           header: benchmarks
           path: bin/perf/report.md
