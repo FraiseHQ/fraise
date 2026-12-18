@@ -1,6 +1,6 @@
 [project]
 name = "fraise-mcp"
-version = "0.1.2"
+version = "0.2.0"
 description = "Fraise MCP server: remember and recall over a running Fraise daemon, with vectors embedded locally"
 readme = "README.md"
 authors = [
@@ -26,7 +26,7 @@ classifiers = [
 # package on the minor it was released against. release-please rewrites the
 # version on every SDK release, which moves the ceiling with the floor.
 dependencies = [
-    "fraise-sdk[fastembed]~=0.4.1",  # x-release-please-version
+    "fraise-sdk[fastembed]~=0.5.0",  # x-release-please-version
     "mcp>=2.3.0,<3",
 ]
 
