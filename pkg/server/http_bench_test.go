@@ -39,9 +39,11 @@ const (
 	// httpRate and httpDuration fix the load at a constant arrival rate. A slow
 	// response then delays no later request, and the percentiles keep the
 	// queueing a real client would see. The rate loads a four-core runner at a
-	// hundred thousand facts without saturating it. Past saturation the server
-	// sheds load with 429s, and what is measured is then the shedding.
-	httpRate     = 50
+	// hundred thousand facts without saturating it: an anchored recall there
+	// takes about 200ms, so four workers serve under twenty a second, and ten
+	// keeps them about half busy. Past saturation the server sheds load with
+	// 429s, and what is measured is then the shedding.
+	httpRate     = 10
 	httpDuration = 20 * time.Second
 
 	// httpMix is how many requests the load cycles through, one write in
