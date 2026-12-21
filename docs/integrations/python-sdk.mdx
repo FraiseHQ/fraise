@@ -186,6 +186,17 @@ for g in client.stats():
 
 The fields are named for what they count: `vertices` is the endpoint's `order` (facts, topics and entities) and `edges` its `size` (a fact's links to its topics and entities), while `nodes`, `vectors`, `forest_entries` and `relevance` keep the endpoint's names. Unlike `health()`, `stats()` raises on failure, `FraiseError` when the server cannot be reached and `FraiseAPIError` on an error status, so an unreachable server is never read as an empty one.
 
+## Retrying a shed request
+
+The server sheds a request it cannot take: a [`429`](/docs/http-api/errors) when the queue it waits on stayed full, a `503` when it is shutting down. It answers both before it queues the query, so the query has not run, and the client sends it again, a `remember` as a `recall`: a write retried this way is never stored twice. Any other error status is final.
+
+```python
+client = FraiseClient(retries=5, backoff=1.0)  # waits 1s, 2s, 4s, 8s, 16s
+client = FraiseClient(retries=0)  # the first answer is final
+```
+
+The client retries 3 times by default. The first retry waits `backoff` seconds, 0.5 by default, and each later one twice as long, never more than 30 seconds. A `Retry-After` header on the response sets the wait instead, and one asking for longer than 30 seconds ends the retries at once. A request still shed when the retries run out raises `FraiseAPIError` with the server's last answer. The `timeout` bounds each attempt, not the call.
+
 ## Version compatibility
 
 `client.check_compatibility()` reads the `version` field from `GET /` and checks the server falls in the range this SDK supports: on a mismatch it warns and returns `False`, and `strict=True` raises instead. It is one request, made only when you call it, so it fits at startup. The `version` field is part of the server's contract for this reason; see [Health check](/docs/http-api/endpoints/health).

@@ -28,6 +28,8 @@ Every failure returns the same shape, with the status code carrying the category
 
 A 429 means the queue stayed full for `enqueue-timeout` and the request was shed. That is working as intended — the alternative is unbounded blocked goroutines. Back off and retry; if they are sustained, the scheduler settings are mismatched to the load. See [Load and backpressure](/docs/operations/runbook/backpressure).
 
+A 429 and a 503 are both answered before the query is queued, so neither has run it: a write answered with either was not stored, and sending it again cannot store it twice. The [Python SDK](/docs/integrations/python-sdk#retrying-a-shed-request) retries both on its own.
+
 ## Handling a 400
 
 The message names the fix. Common cases:

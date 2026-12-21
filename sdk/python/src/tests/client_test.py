@@ -41,7 +41,11 @@ from fraise_sdk import (
     Interval,
     When,
 )
-from fraise_sdk.constants import DEFAULT_TIMEOUT_SECONDS
+from fraise_sdk.constants import (
+    DEFAULT_BACKOFF_SECONDS,
+    DEFAULT_TIMEOUT_SECONDS,
+    MAX_BACKOFF_SECONDS,
+)
 from fraise_sdk.errors import FraiseQueryError
 from fraise_sdk.models import Catalogue, CatalogueEntry, GraphStats
 from fraise_sdk.providers import Anchor, Context
@@ -568,6 +572,130 @@ def test_timed_out_server_raises_a_distinct_fraise_error(session):
     assert "5.0s" in str(excinfo.value)
 
 
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize(
+    "call, args",
+    [
+        (FraiseClient.recall, ("ferry",)),
+        (FraiseClient.remember, ("the ferry left at noon",)),
+        (FraiseClient.query, ("recall@0 ferry",)),
+    ],
+)
+def test_a_shed_request_is_sent_again_after_a_backoff(
+    session, respond, sleep, no_hits, call, args, status
+):
+    """A 429 or a 503 is sent again, a write as a read, after the first backoff.
+
+    The server answers both before it queues the query, so the query has not
+    run: a remember sent again cannot store its fact twice. The retry carries
+    the same payload, and its answer is the call's.
+    """
+    shed = respond(session, {"error": "retry later"}, status_code=status)
+    answered = respond(session, no_hits)
+    session.post.side_effect = [shed, answered]
+
+    call(FraiseClient(), *args)
+
+    first, second = session.post.call_args_list
+    assert first.kwargs == second.kwargs
+    sleep.assert_called_once_with(DEFAULT_BACKOFF_SECONDS)
+
+
+def test_waits_double_up_to_the_bound_and_the_last_answer_raises(
+    session, respond, sleep
+):
+    """Each wait doubles the last, none passes the bound, and a spent retry raises.
+
+    A 10-second backoff over three retries asks for 10, 20 and 40 seconds, and
+    the last is held to the 30-second bound. When the retries run out, the
+    server's last answer reaches the caller as a FraiseAPIError, never as an
+    empty result.
+    """
+    respond(session, {"error": "server overloaded, retry later"}, status_code=429)
+
+    with pytest.raises(FraiseAPIError) as excinfo:
+        FraiseClient(retries=3, backoff=10.0).recall("ferry")
+
+    assert excinfo.value.status_code == 429
+    assert session.post.call_count == 4
+    assert [c.args for c in sleep.call_args_list] == [
+        (10.0,),
+        (20.0,),
+        (MAX_BACKOFF_SECONDS,),
+    ]
+
+
+@pytest.mark.parametrize(
+    "header, wait",
+    [
+        ("2", 2.0),
+        ("Wed, 21 Oct 2015 07:28:00 GMT", 0.0),
+        ("soon", DEFAULT_BACKOFF_SECONDS),
+    ],
+)
+def test_a_retry_after_sets_the_wait(session, respond, sleep, no_hits, header, wait):
+    """A Retry-After in seconds or as a date sets the wait; an unreadable one is ignored.
+
+    A date already past asks for no wait. A header the client cannot read
+    leaves its own backoff in place rather than failing the call.
+    """
+    shed = respond(session, {"error": "server shutting down"}, status_code=503)
+    shed.headers = {"Retry-After": header}
+    answered = respond(session, no_hits)
+    session.post.side_effect = [shed, answered]
+
+    FraiseClient().recall("ferry")
+
+    sleep.assert_called_once_with(wait)
+
+
+def test_a_retry_after_past_the_bound_raises_at_once(session, respond, sleep):
+    """A Retry-After longer than the bound raises without waiting.
+
+    Retrying sooner would ignore what the server asked, and waiting it out
+    would block the caller past the bound the client keeps to.
+    """
+    shed = respond(
+        session, {"error": "server overloaded, retry later"}, status_code=429
+    )
+    shed.headers = {"Retry-After": "120"}
+
+    with pytest.raises(FraiseAPIError) as excinfo:
+        FraiseClient().recall("ferry")
+
+    assert excinfo.value.status_code == 429
+    session.post.assert_called_once()
+    sleep.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "kwargs, status",
+    [
+        ({"retries": 0}, 429),
+        ({"retries": 0}, 503),
+        ({}, 400),
+        ({}, 500),
+        ({}, 502),
+    ],
+)
+def test_a_request_is_sent_once_unless_shed_and_retrying(
+    session, respond, sleep, kwargs, status
+):
+    """Retrying off, or any error but a 429 or a 503, raises on the first answer.
+
+    Only those two say the query never ran. A 500 or a proxy's 502 may come
+    after it ran, so sending a write again could store it twice.
+    """
+    respond(session, {"error": "no"}, status_code=status)
+
+    with pytest.raises(FraiseAPIError) as excinfo:
+        FraiseClient(**kwargs).remember("the ferry left at noon")
+
+    assert excinfo.value.status_code == status
+    session.post.assert_called_once()
+    sleep.assert_not_called()
+
+
 def test_health_is_true_on_200(session, respond_get):
     """A 200 from the health endpoint answers True."""
     respond_get(session, {"status": "ok"})
@@ -744,6 +872,18 @@ def test_stats_raises_when_unreachable(session):
     session.get.side_effect = requests.ConnectionError("refused")
     with pytest.raises(FraiseError, match="could not reach fraise"):
         FraiseClient().stats()
+
+
+def test_stats_is_sent_again_when_shed(session, respond_get, sleep, stats_response):
+    """A shed stats read is retried as a query is, and the retry's rows returned."""
+    shed = respond_get(session, {"error": "server shutting down"}, status_code=503)
+    answered = respond_get(session, stats_response)
+    session.get.side_effect = [shed, answered]
+
+    got = FraiseClient().stats()
+
+    assert len(got) == len(stats_response["graphs"])
+    assert session.get.call_count == 2
 
 
 def test_configured_embedder_encodes_remember_value(session, sent, callable_embedder):
