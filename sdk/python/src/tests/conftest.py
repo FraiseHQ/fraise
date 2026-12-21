@@ -573,6 +573,7 @@ def _arm(session, body: dict, status_code: int = 200) -> MagicMock:
         status_code=status_code,
         ok=200 <= status_code < 300,
         text=json.dumps(body),
+        headers={},
     )
     response.json.return_value = body
     session.post.return_value = response
@@ -645,6 +646,7 @@ def _arm_get(session, body, status_code: int = 200) -> MagicMock:
         status_code=status_code,
         ok=200 <= status_code < 300,
         text=json.dumps(body),
+        headers={},
     )
     response.json.return_value = body
     session.get.return_value = response
@@ -663,6 +665,17 @@ def respond_get():
         the mock response, so a test can alter it directly.
     """
     return _arm_get
+
+
+@pytest.fixture
+def sleep():
+    """The client's ``time.sleep``, patched so a retry waits for nothing.
+
+    Yields:
+        The mock, whose calls are the waits the client asked for, in order.
+    """
+    with patch("fraise_sdk.client.time.sleep") as patched:
+        yield patched
 
 
 @pytest.fixture

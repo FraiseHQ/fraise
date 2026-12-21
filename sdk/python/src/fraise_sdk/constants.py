@@ -26,6 +26,20 @@ import os
 DEFAULT_BASE_URL = "http://localhost:9876"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 
+# The statuses a request is sent again on: a 429, when the queue it waits on
+# stayed full, and a 503, when the server is shutting down. The server answers
+# both before it queues the query, so the query has not run, and sending a
+# write again cannot store it twice.
+RETRY_STATUSES = frozenset({429, 503})
+
+# How a shed request is retried. Each wait doubles the one before it, from the
+# client's backoff, and none exceeds MAX_BACKOFF_SECONDS. A Retry-After asking
+# for longer ends the retries instead: retrying sooner would ignore it, and
+# waiting it out would block the caller past the bound.
+DEFAULT_RETRIES = 3
+DEFAULT_BACKOFF_SECONDS = 0.5
+MAX_BACKOFF_SECONDS = 30.0
+
 # The route every query is posted to. An explained recall is a recall written
 # behind the explain prefix, so it is a statement like any other and travels
 # the same route.

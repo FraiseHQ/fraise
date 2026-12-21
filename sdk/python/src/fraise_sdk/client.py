@@ -25,22 +25,29 @@
 from __future__ import annotations
 
 import functools
+import sys
+import time
 import warnings
 from collections import Counter, defaultdict, deque
 from collections.abc import Callable, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 
 import requests
 
 from fraise_sdk import query as _query
 from fraise_sdk.compat import warn
 from fraise_sdk.constants import (
+    DEFAULT_BACKOFF_SECONDS,
     DEFAULT_BASE_URL,
+    DEFAULT_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
+    MAX_BACKOFF_SECONDS,
     MAX_RECENT,
     MAX_VOCABULARY,
     NO_CONTENT,
     QUERY_PATH,
+    RETRY_STATUSES,
     SDK_FILES,
     SERVER_MAX_EXCLUSIVE,
     SERVER_MIN,
@@ -104,6 +111,30 @@ def _parse_version(text: str) -> tuple[int, int, int] | None:
     return (out[0], out[1], out[2])
 
 
+def _retry_after(value: str | None) -> float | None:
+    """Return the seconds a ``Retry-After`` header asks the client to wait.
+
+    The header is a number of seconds or an HTTP date, and a date already past
+    asks for no wait. Returns ``None`` when the header is absent or reads as
+    neither, so the client's own backoff applies.
+    """
+    if value is None:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    # An HTTP date is in GMT. One written with a -0000 zone parses with none,
+    # and is read in GMT too.
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+
+
 class FraiseClient:
     """A thin, synchronous client over the Fraise query API.
 
@@ -120,6 +151,17 @@ class FraiseClient:
     client creates it unless ``session`` passes one in. Use the client as a
     context manager (``with FraiseClient() as f: ...``) or call :meth:`close`
     to close a session it created. A passed-in session is left open.
+
+    A request the server sheds is sent again, up to ``retries`` times: a 429,
+    when the queue it waits on stayed full, and a 503, when the server is
+    shutting down. The server answers both before it queues the query, so
+    the query has not run, and a write is retried as a read is: sending it
+    again cannot store a fact twice. The first retry waits ``backoff``
+    seconds, each later one twice as long as the one before, and none longer
+    than 30 seconds. A ``Retry-After`` the response carries sets the wait
+    instead, and one asking for longer than 30 seconds ends the retries. A
+    request still shed when they run out raises :class:`FraiseAPIError` with
+    the last answer. ``retries=0`` turns retrying off.
 
     Pass ``embedder`` to have :meth:`remember` and :meth:`recall` encode their
     text into a vector automatically. It is an object with an ``embed(text)``
@@ -143,12 +185,16 @@ class FraiseClient:
         base_url: str = DEFAULT_BASE_URL,
         *,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        retries: int = DEFAULT_RETRIES,
+        backoff: float = DEFAULT_BACKOFF_SECONDS,
         session: requests.Session | None = None,
         embedder: Embedder | EmbedderLike | None = None,
         extractor: Extractor | ExtractorLike | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.retries = retries
+        self.backoff = backoff
         self._owns_session = session is None
         self._session = session or requests.Session()
         self._embed_fn = resolve_embedder(embedder)
@@ -731,13 +777,15 @@ class FraiseClient:
         Every call that must not mistake a failure for an answer goes through
         here: the queries, via :meth:`_post`, and :meth:`stats`. Only
         :meth:`health` and :meth:`server_version` read the health endpoint
-        themselves, because they answer a failure with a value.
+        themselves, because they answer a failure with a value. So every such
+        call is sent again when the server sheds it, as :meth:`_backoff` says.
 
         Args:
             send: the session method for the request's verb, such as
                 ``self._session.get``.
             path: the route, relative to the base url.
-            timeout: per-call override of the client's timeout.
+            timeout: per-call override of the client's timeout, which bounds
+                each attempt.
             **kwargs: passed to ``send`` as they are, e.g. the ``json`` body.
 
         Returns:
@@ -746,23 +794,31 @@ class FraiseClient:
 
         Raises:
             FraiseError: if the request times out or the server is unreachable.
-            FraiseAPIError: if the server answers with a non-2xx status.
+            FraiseAPIError: if the server answers with a non-2xx status, after
+                any retries a shed request was given.
         """
         effective_timeout = self.timeout if timeout is None else timeout
-        try:
-            response = send(
-                f"{self.base_url}{path}", timeout=effective_timeout, **kwargs
-            )
-        except requests.Timeout as exc:
-            raise FraiseError(
-                f"fraise at {self.base_url} timed out after {effective_timeout}s — "
-                f"large graphs may need a higher timeout (pass timeout=... to "
-                f"FraiseClient() or to this call)"
-            ) from exc
-        except requests.RequestException as exc:
-            raise FraiseError(
-                f"could not reach fraise at {self.base_url}: {exc}"
-            ) from exc
+        attempt = 0
+        while True:
+            try:
+                response = send(
+                    f"{self.base_url}{path}", timeout=effective_timeout, **kwargs
+                )
+            except requests.Timeout as exc:
+                raise FraiseError(
+                    f"fraise at {self.base_url} timed out after {effective_timeout}s — "
+                    f"large graphs may need a higher timeout (pass timeout=... to "
+                    f"FraiseClient() or to this call)"
+                ) from exc
+            except requests.RequestException as exc:
+                raise FraiseError(
+                    f"could not reach fraise at {self.base_url}: {exc}"
+                ) from exc
+            wait = self._backoff(response, attempt)
+            if wait is None:
+                break
+            time.sleep(wait)
+            attempt += 1
 
         # Decode first, so an error body's ``error`` field can be surfaced
         # verbatim. A body that is not JSON, such as a 204's or a proxy's error
@@ -788,6 +844,36 @@ class FraiseClient:
             warn(message, FraiseWarning, skip_file_prefixes=SDK_FILES)
 
         return response.status_code, body
+
+    def _backoff(self, response: requests.Response, attempt: int) -> float | None:
+        """Return how long to wait before sending a shed request again.
+
+        A request is shed when the server answers a status in
+        :data:`~fraise_sdk.constants.RETRY_STATUSES`. The server answers those
+        before it queues the query, so the query has not run, and a write is
+        sent again as a read is. Waits double from the client's ``backoff``
+        and are capped at :data:`~fraise_sdk.constants.MAX_BACKOFF_SECONDS`. A
+        ``Retry-After`` on the response sets the wait in their place.
+
+        Args:
+            response: the server's answer to the attempt.
+            attempt: how many times the request was sent before this one.
+
+        Returns:
+            The seconds to wait, or ``None`` when the response is final: it was
+            not shed, the client's retries are spent, or its ``Retry-After``
+            asks for longer than the cap.
+        """
+        if response.status_code not in RETRY_STATUSES or attempt >= self.retries:
+            return None
+        asked = _retry_after(response.headers.get("Retry-After"))
+        if asked is None:
+            # The doubling stops at the largest power of two a float holds.
+            # Past it, the product would raise OverflowError rather than meet
+            # the cap, which a positive backoff has reached long before.
+            doublings = min(attempt, sys.float_info.max_exp - 1)
+            return min(MAX_BACKOFF_SECONDS, self.backoff * 2**doublings)
+        return asked if asked <= MAX_BACKOFF_SECONDS else None
 
     def _resolve_vector(
         self,
