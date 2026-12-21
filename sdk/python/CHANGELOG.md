@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/FraiseHQ/fraise/compare/python/v0.4.1...python/v0.5.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **python:** package metadata for fraise-sdk and fraise-mcp ([#712](https://github.com/FraiseHQ/fraise/issues/712))
+
+### Features
+
+* **python:** agent remember tools take said and occurred ([#733](https://github.com/FraiseHQ/fraise/issues/733)) ([0b2ffbe](https://github.com/FraiseHQ/fraise/commit/0b2ffbe00434e3c2a745676ee6236dea5bec03e9))
+* **python:** retry 429 and 503 with backoff ([#765](https://github.com/FraiseHQ/fraise/issues/765)) ([10a58b4](https://github.com/FraiseHQ/fraise/commit/10a58b49eef329af33638aa4c86b64d114082cff))
+
+
+### Maintenance
+
+* **python:** package metadata for fraise-sdk and fraise-mcp ([#712](https://github.com/FraiseHQ/fraise/issues/712)) ([78ed65c](https://github.com/FraiseHQ/fraise/commit/78ed65c03181e6c251888d78a500c0f22236b876))
+
 ## [0.4.1](https://github.com/FraiseHQ/fraise/compare/python/v0.4.0...python/v0.4.1) (2026-11-26)
 
 
