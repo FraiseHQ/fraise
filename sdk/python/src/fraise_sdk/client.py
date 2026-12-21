@@ -25,6 +25,7 @@
 from __future__ import annotations
 
 import functools
+import sys
 import time
 import warnings
 from collections import Counter, defaultdict, deque
@@ -867,7 +868,11 @@ class FraiseClient:
             return None
         asked = _retry_after(response.headers.get("Retry-After"))
         if asked is None:
-            return min(MAX_BACKOFF_SECONDS, self.backoff * 2**attempt)
+            # The doubling stops at the largest power of two a float holds.
+            # Past it, the product would raise OverflowError rather than meet
+            # the cap, which a positive backoff has reached long before.
+            doublings = min(attempt, sys.float_info.max_exp - 1)
+            return min(MAX_BACKOFF_SECONDS, self.backoff * 2**doublings)
         return asked if asked <= MAX_BACKOFF_SECONDS else None
 
     def _resolve_vector(

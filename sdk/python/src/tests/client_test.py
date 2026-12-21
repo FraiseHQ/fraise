@@ -625,6 +625,27 @@ def test_waits_double_up_to_the_bound_and_the_last_answer_raises(
     ]
 
 
+@pytest.mark.parametrize("backoff, last_wait", [(0.0, 0.0), (0.5, MAX_BACKOFF_SECONDS)])
+def test_retries_past_a_floats_range_still_end_in_a_fraise_api_error(
+    session, respond, sleep, backoff, last_wait
+):
+    """A retry count past 1024 waits as the bound allows and never overflows.
+
+    The 1025th doubling is past the largest float, so a wait computed from it
+    raised OverflowError, an error a caller catching FraiseError never sees.
+    Every wait stays the one the bound allows, and the spent retries raise the
+    server's last answer as for any other count.
+    """
+    respond(session, {"error": "server overloaded, retry later"}, status_code=429)
+
+    with pytest.raises(FraiseAPIError) as excinfo:
+        FraiseClient(retries=1100, backoff=backoff).recall("ferry")
+
+    assert excinfo.value.status_code == 429
+    assert session.post.call_count == 1101
+    sleep.assert_called_with(last_wait)
+
+
 @pytest.mark.parametrize(
     "header, wait",
     [
