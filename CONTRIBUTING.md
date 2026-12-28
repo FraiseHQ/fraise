@@ -18,14 +18,15 @@ Looking for somewhere to start? Issues labelled [`good first issue`](https://git
 
 ## How the repo is laid out
 
-Fraise is a monorepo with two released components, each versioned and released on its own clock:
+Fraise is a monorepo with three released components, each versioned and released on its own clock:
 
 | Component      | Lives in                          | Language      |
 | -------------- | --------------------------------- | ------------- |
 | Server         | `cmd/`, `internal/`, `pkg/`       | Go (1.26)     |
 | Python SDK     | `sdk/python/`                     | Python (≥3.11)|
+| MCP server     | `mcp/`                            | Python (≥3.12)|
 
-The single `main` branch is always releasable **for every component**. CI is split per component (`go.yaml`, `python.yaml`) and path-filtered, so a PR only runs the checks for what it touches.
+The single `main` branch is always releasable **for every component**. CI is split per component (`go.yaml`, `python.yaml`, `mcp.yaml`) and path-filtered, so a PR only runs the checks for what it touches; `mcp.yaml` also runs on SDK changes, since the MCP server is built on the SDK.
 
 ## Getting set up
 
@@ -35,7 +36,7 @@ The toolchain (Go, [`uv`](https://docs.astral.sh/uv/) and pre-commit) and the ta
 git clone https://github.com/FraiseHQ/fraise.git
 cd fraise
 
-# Install the toolchain, then the dependencies for both components:
+# Install the toolchain, then the Go and Python dependencies:
 mise install
 mise run install
 
@@ -70,7 +71,7 @@ docker run --rm -p 9876:9876 ghcr.io/fraisehq/fraise:edge
    mise run test:all
    ```
 
-   Formatting is handled automatically in CI — don't spend time on style, and don't expect review comments about it.
+   CI formats nothing: it runs the same pre-commit hooks and fails on any change they would make. `mise run fmt` formats the code, and a clean `mise run lint:all` passes CI's lint, so style never comes up in review.
 5. Open the pull request. Describe **what problem it solves**, not just what the code does. If it closes an issue, write `Closes #123` in the description.
 6. **The Benchmark gate** measures your change against `main` for retrieval quality and allocations, and comments the results on the pull request. Some regressions are worth what they cost, such as a ranking change that trades one metric for a larger gain in another. To merge one, label the pull request `perf-regression-accepted` and say why in the *Performance regression* section of its description, from the pull request template. The label is what passes the gate; the section is the reason the report shows. See [Accepting a regression](#accepting-a-regression).
 7. **Sign the [CLA](https://github.com/FraiseHQ/cla/blob/main/cla.md) on your first PR** — a bot comments with the exact phrase to reply with, and the check clears for all your future contributions.
@@ -104,7 +105,7 @@ Every change to the server is measured against `main` as it stood the night befo
 | When | Measured | Compared with | Outcome |
 | --- | --- | --- | --- |
 | Every night | `main`: every benchmark, retrieval text only and seeded with embeddings, HTTP latency at ten and a hundred thousand facts | the night before | saved as the next baseline and appended to the history; a Discord digest, flagged when a gate fails |
-| Every pull request | the head: the gates whose packages it changes, retrieval text only | the newest nightly baseline | the **Benchmark gate** check and a comment on the pull request; Discord on a regression |
+| Every pull request | the head: the gates whose packages it changes, retrieval text only and seeded with embeddings | the newest nightly baseline | the **Benchmark gate** check and a comment on the pull request; Discord on a regression |
 | The release pull request | the head: every gate, retrieval text only and seeded with embeddings | the newest nightly baseline | the **Benchmark gate** check and a comment on the pull request; Discord always |
 
 A pull request runs only the gates it can affect: a gate's packages are its benchmarks' package and every package of the module that one builds on, so a change to their source runs the gate and any other change skips it, listed as not run in the report. A test file counts only when it defines benchmarks; other tests, the gates in `tests/perf` and what runs them change no number a benchmark measures, so they run nothing. A change to what the benchmarks run or read outside a package's source runs every gate; the gate workflow lists those paths as `--bench-always`: the toolchain in `mise.toml`, the module's dependencies, the LoCoMo sample, the server configuration the benchmarks start with and the embeddings they seed with. The release gate runs every gate whatever changed.
@@ -191,7 +192,7 @@ FRAISE_LOCOMO=$PWD/tests/perf/data/locomo-conv-26.json \
 
 ### Embeddings
 
-The nightly run and the release gate seed retrieval with vectors computed by `tools/embed_locomo.py` and cached, keyed by the sample and the script, which names the model. A run that finds none cached computes them first and caches them for the runs after it; `mise run perf:vectors` does the same locally, into `bin/perf/locomo-vectors.json`.
+The nightly run and the Benchmark gate seed retrieval with vectors computed by `tools/embed_locomo.py` and cached, keyed by the sample and the script, which names the model. A run that finds none cached computes them first and caches them for the runs after it; `mise run perf:vectors` does the same locally, into `bin/perf/locomo-vectors.json`.
 
 ## What happens next
 
@@ -210,6 +211,7 @@ You don't need to do anything to release your work — maintainers cut releases,
   | -------------- | -------------------- | ------------------------------------------------ |
   | Server         | `v0.1.1`             | GitHub Releases (binaries)                       |
   | Python SDK     | `python/v1.0.1`      | PyPI (trusted publishing, PEP 740 attestations)  |
+  | MCP server     | `mcp/v1.0.1`         | PyPI (trusted publishing, PEP 740 attestations)  |
 
 - A release is a **git tag**, written by release-please when a maintainer merges the release PR. The tag triggers the matching workflow: full test suite → **manual approval** on the `release` environment → publish.
 - The **container image** (`ghcr.io/fraisehq/fraise`) publishes on every merge to `main` (`:edge` + an immutable commit-SHA tag) and on server releases (`:latest` and semver tags).
