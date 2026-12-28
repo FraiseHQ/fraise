@@ -83,7 +83,7 @@ jobs:
       # Uploaded under the `mcp` flag so the server's coverage is reported
       # separately from the SDK's and the Go server's (see codecov.yaml).
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage-mcp.xml
