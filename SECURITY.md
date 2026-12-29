@@ -4,10 +4,14 @@
 
 fraise is pre-1.0. Only the most recent release receives security fixes; there are no backported patch lines yet. From 1.0.0 onward this section will name a supported window explicitly.
 
+<!-- x-release-please-start-version -->
+
 | Version | Supported |
 |---|---|
-| 0.2.x (latest release) | yes |
+| 0.4.4 (latest release) | yes |
 | anything older | no |
+
+<!-- x-release-please-end -->
 
 ## Reporting a vulnerability
 
@@ -36,10 +40,10 @@ Fixes ship as a GitHub Security Advisory with a CVE where one is warranted, a pa
 
 fraise is a database, and several properties that look like vulnerabilities are documented limitations of the current release. Reports about the following are welcome as issues, but they are not treated as vulnerability disclosures:
 
-- **There is no authentication or authorisation.** Any client that can reach the HTTP port can read and write every graph. API keys, per-key graph ACLs and TLS are scheduled for 0.3.0.
-- **The `@N` graph selector is not a trust boundary.** It separates data for convenience, not security. Until per-key ACLs exist, treat every graph in a process as equally readable by anyone who can reach it.
+- **There is no authentication or authorisation.** Any client that can reach the HTTP port can read and write every graph. Per-graph access tokens with read or write scope are scheduled for 0.8.0 ([#774](https://github.com/FraiseHQ/fraise/issues/774)).
+- **The `@N` graph selector is not a trust boundary.** It separates data for convenience, not security. Until per-graph tokens exist, treat every graph in a process as equally readable by anyone who can reach it.
 - **Bind to localhost.** The supported deployment for the current release is a local process or a sidecar on a private network. Exposing the port to an untrusted network is not a supported configuration.
-- **There is no durability yet.** Data lives in memory and is lost on restart. Persistence arrives in 0.3.0.
+- **There is no durability yet.** Data lives in memory and is lost on restart. Persistence arrives in 0.6.0 ([#171](https://github.com/FraiseHQ/fraise/issues/171)).
 
 What *is* in scope, at any release: remote crashes or panics reachable from a well-formed request, memory exhaustion triggerable by a single bounded request, any path where one graph's data is returned for a query addressed to another, query parsing that reads or writes outside the intended structures, dependency vulnerabilities that are actually reachable from fraise's code, and anything in the release pipeline that would let a third party alter a published artifact.
 
