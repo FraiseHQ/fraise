@@ -43,9 +43,13 @@ Fraise is a single binary — no database to provision, nothing to configure. Ev
 curl localhost:9876/
 ```
 
+{/* x-release-please-start-version */}
+
 ```json
-{"status": "ok", "version": "0.3.0"}
+{"status": "ok", "version": "0.4.4"}
 ```
+
+{/* x-release-please-end */}
 
 `GET /` is liveness and readiness in one: there is nothing to warm up and nothing to recover, so a server that answers is a server that works. The `version` field is the SDK's compatibility handshake — see [Health check](/docs/http-api/endpoints/health).
 

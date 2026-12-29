@@ -58,6 +58,34 @@
           "path": "pkg/version/version.go"
         },
         {
+          "type": "generic",
+          "path": "README.md"
+        },
+        {
+          "type": "generic",
+          "path": "SECURITY.md"
+        },
+        {
+          "type": "generic",
+          "path": "docs/index.mdx"
+        },
+        {
+          "type": "generic",
+          "path": "docs/getting-started/quickstart.mdx"
+        },
+        {
+          "type": "generic",
+          "path": "docs/http-api/endpoints/health.mdx"
+        },
+        {
+          "type": "generic",
+          "path": "docs/installation/binaries.mdx"
+        },
+        {
+          "type": "generic",
+          "path": "docs/installation/linux-packages.mdx"
+        },
+        {
           "type": "json",
           "path": "server.json",
           "jsonpath": "$.version"

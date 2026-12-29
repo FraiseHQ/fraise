@@ -38,7 +38,7 @@ remember 'acme moved to annual billing' topic:billing entity:acme
 recall billing entity:acme since:30d top:5
 ```
 
-Two verbs. One binary. No infrastructure to run.
+Three verbs. One binary. No infrastructure to run.
 
 <!-- demo GIF goes here -->
 
@@ -77,7 +77,7 @@ These come from [agent-memory-benchmarks](https://github.com/RonsenbergVI/agent-
 
 ## Why Fraise
 
-- **A query language agents can actually write.** FQL has two verbs — `remember` and `recall` — and one way to say each thing. Fewer degrees of freedom means fewer ways for a model to get it wrong, and fewer tokens spent saying it.
+- **A query language agents can actually write.** FQL has three verbs — `remember`, `recall` and `when` — and one way to say each thing. Fewer degrees of freedom means fewer ways for a model to get it wrong, and fewer tokens spent saying it.
 - **Hybrid retrieval.** Facts are indexed for full-text, graph, and (optionally) vector search. One query, ranked across all three.
 - **Temporal by default.** Recent memories outrank older ones, so recall is recency-aware without asking for it.
 - **The fastest system measured.** 0.185 s p50 on LoCoMo, ahead of every other system and 31× faster than the one with matching recall. Remember and recall mid-step, while the user waits.
@@ -86,7 +86,11 @@ These come from [agent-memory-benchmarks](https://github.com/RonsenbergVI/agent-
 
 ## Status
 
-**v0.3.3.** The core loop works end to end and the install paths are verified on clean machines. The benchmark row above was produced from this release. 0.4.0 (late October) changes the scorer and adds `explain` and `describe`; 0.5.0 (November) is persistence and `forget`.
+<!-- x-release-please-start-version -->
+
+**v0.4.4.** The core loop works end to end and the install paths are verified on clean machines. The benchmark row above was produced from v0.3.3. 0.6.0 (February 2027) makes it safe to leave running: persistence, `forget` and `update`. The [milestones](https://github.com/FraiseHQ/fraise/milestones) lay out the road to 1.0.0 in October 2027.
+
+<!-- x-release-please-end -->
 
 Good for building agent memory today. Not yet for long term production use.
 
@@ -146,20 +150,26 @@ Nothing further is needed to trust this: the Go toolchain checks every module do
 
 `.deb` and `.rpm` packages ship with every release, with a systemd user unit:
 
+<!-- x-release-please-start-version -->
+
 ```sh
-VERSION=0.3.0
+VERSION=0.4.4
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -sSfLO "https://github.com/FraiseHQ/fraise/releases/download/v${VERSION}/fraise_${VERSION}_linux_${ARCH}.deb"
 sudo dpkg -i "fraise_${VERSION}_linux_${ARCH}.deb"
 systemctl --user enable --now fraise
 ```
 
+<!-- x-release-please-end -->
+
 Logs go to the journal (`journalctl --user -u fraise -f`), and the unit reads `~/.config/fraise/fraise.config.toml` when present — a shipped default with every setting commented lives at `/etc/fraise/fraise.config.toml` to copy from. For agents that outlive your login session, let the user manager keep running: `loginctl enable-linger $USER`. A system-level (shared server) variant of the unit is described in [Running as a managed service](https://docs.getfraise.dev/docs/operations/managed-service).
 
 ### From a release binary
 
+<!-- x-release-please-start-version -->
+
 ```sh
-VERSION=0.3.0
+VERSION=0.4.4
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')                # linux | darwin
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')  # amd64 | arm64
 ASSET="fraise_${VERSION}_${OS}_${ARCH}.tar.gz"
@@ -169,6 +179,8 @@ curl -sSfLO "${BASE}/${ASSET}"
 tar xzf "$ASSET"
 ./fraise
 ```
+
+<!-- x-release-please-end -->
 
 Windows builds ship as `.zip` under the same naming scheme.
 
@@ -301,7 +313,7 @@ with FraiseClient("http://localhost:9876") as fraise:
 
 The Python SDK is dependency-light and supports vector search when you supply an embedder. See [its README](./sdk/python) for embeddings and the full API.
 
-**TypeScript** — not available yet ([#179](https://github.com/FraiseHQ/fraise/issues/179)). Until it lands, TypeScript callers use `fraise mcp` or talk to the HTTP endpoint directly; it is two verbs over one route, so a client is a short wrapper around `fetch`. See [the HTTP API](https://docs.getfraise.dev/docs/http-api/endpoints/query).
+**TypeScript** — not available yet ([#179](https://github.com/FraiseHQ/fraise/issues/179)). Until it lands, TypeScript callers use `fraise mcp` or talk to the HTTP endpoint directly; it is three verbs over one route, so a client is a short wrapper around `fetch`. See [the HTTP API](https://docs.getfraise.dev/docs/http-api/endpoints/query).
 
 ### Claude Agent SDK
 
