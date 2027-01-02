@@ -88,7 +88,7 @@ These come from [agent-memory-benchmarks](https://github.com/RonsenbergVI/agent-
 
 <!-- x-release-please-start-version -->
 
-**v0.4.4.** The core loop works end to end and the install paths are verified on clean machines. The benchmark row above was produced from v0.3.3. 0.6.0 (February 2027) makes it safe to leave running: persistence, `forget` and `update`. The [milestones](https://github.com/FraiseHQ/fraise/milestones) lay out the road to 1.0.0 in October 2027.
+**v0.5.0.** The core loop works end to end and the install paths are verified on clean machines. The benchmark row above was produced from v0.3.3. 0.6.0 (February 2027) makes it safe to leave running: persistence, `forget` and `update`. The [milestones](https://github.com/FraiseHQ/fraise/milestones) lay out the road to 1.0.0 in October 2027.
 
 <!-- x-release-please-end -->
 
@@ -153,7 +153,7 @@ Nothing further is needed to trust this: the Go toolchain checks every module do
 <!-- x-release-please-start-version -->
 
 ```sh
-VERSION=0.4.4
+VERSION=0.5.0
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -sSfLO "https://github.com/FraiseHQ/fraise/releases/download/v${VERSION}/fraise_${VERSION}_linux_${ARCH}.deb"
 sudo dpkg -i "fraise_${VERSION}_linux_${ARCH}.deb"
@@ -169,7 +169,7 @@ Logs go to the journal (`journalctl --user -u fraise -f`), and the unit reads `~
 <!-- x-release-please-start-version -->
 
 ```sh
-VERSION=0.4.4
+VERSION=0.5.0
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')                # linux | darwin
 ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')  # amd64 | arm64
 ASSET="fraise_${VERSION}_${OS}_${ARCH}.tar.gz"
