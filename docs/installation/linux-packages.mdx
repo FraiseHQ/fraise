@@ -11,7 +11,7 @@ description: "Install the .deb or .rpm package and run Fraise as a systemd user 
   {/* x-release-please-start-version */}
 
   ```sh
-  VERSION=0.4.4
+  VERSION=0.5.0
   ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
   curl -sSfLO "https://github.com/FraiseHQ/fraise/releases/download/v${VERSION}/fraise_${VERSION}_linux_${ARCH}.deb"
   ```

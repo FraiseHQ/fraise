@@ -8,7 +8,7 @@ fraise is pre-1.0. Only the most recent release receives security fixes; there a
 
 | Version | Supported |
 |---|---|
-| 0.4.4 (latest release) | yes |
+| 0.5.0 (latest release) | yes |
 | anything older | no |
 
 <!-- x-release-please-end -->
